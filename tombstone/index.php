@@ -1,3 +1,38 @@
+<?php
+// Returns the tombstone line's inner HTML for one em_art row: creator (or
+// place of origin, when the artist is unknown), title, date, credit line and
+// accession number. Empty fields drop out with their punctuation, and every
+// database value is escaped, since titles and credits can hold & and quotes.
+function tombstone_html(array $row): string {
+    $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE);
+    $number = $e($row['number']);
+    $creator = trim((string) $row['creator_search_string']);
+    $place = trim((string) $row['place_of_origin']);
+    // The style guide drops the date's parenthetical suffix, e.g. "(Edo)".
+    $date = trim(preg_replace('/\s*\([^)]*\)/', '', (string) $row['date']));
+    $credit = trim((string) $row['credit']);
+
+    $parts = [];
+    if ($creator !== '') {
+        $parts[] = $e($creator);
+    }
+    $parts[] = "<a href='https://purl.thewalters.org/art/$number'><em id='title' style='font-style: italic;'>" . $e($row['title']) . "</em></a>";
+    if ($creator === '' && $place !== '') {
+        $parts[] = $e($place);
+    }
+    if ($date !== '') {
+        $parts[] = $e($date);
+    }
+
+    $html = implode(', ', $parts) . '.';
+    if ($credit !== '') {
+        $html .= ' ' . $e($credit);
+    }
+    // With no credit line, the accession number starts its own sentence.
+    $html .= "<span id='accNumOutput'>" . ($credit !== '' ? ', acc. no. ' : ' Acc. no. ') . $number . "</span>";
+    return $html;
+}
+?>
 <!DOCTYPE html>
 <html>
 <head>
@@ -36,7 +71,7 @@
       <p>This tool writes a "tombstone" credit line for online artworks from the Walters Art Museum. Since most artworks are online, it should be able to describe most any artwork from the collection. The output is formatted according to the Marketing and Communications section of the museum's style guide.</p>
     </hgroup>
 
-    <form method="get" action="<?php echo $_SERVER['PHP_SELF']; ?>">
+    <form method="get" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES); ?>">
         <label for="accessionNumber">Accession Number:</label>
         <input type="text" name="accessionNumber" id="accessionNumber" required>
         <input type="submit" value="Search">
@@ -63,7 +98,8 @@
 
         $conn = new mysqli($db['DB_HOST'], $db['DB_USER'], $db['DB_PASSWORD'], $db['DB_NAME']);
         if ($conn->connect_error) {
-            die("Connection failed: " . $conn->connect_error);
+            error_log("tombstone: database connection failed: " . $conn->connect_error);
+            die("<h2>The tombstone generator cannot reach its database.</h2>");
         }
 
         // Prepare the SQL query with a parameter placeholder.
@@ -106,31 +142,10 @@ LIMIT 1";
         $result = $stmt->get_result();
         if ($result->num_rows > 0) {
             while ($row = $result->fetch_assoc()) {
+                $number = htmlspecialchars($row['number'], ENT_QUOTES);
                 echo "<div id='tombstone'>";
-                echo "<p>";
-
-                // Show artist name, if available
-                if ($row['creator_search_string'] !== null) {
-                    echo $row['creator_search_string'] . ", ";
-                }
-
-                // always show a title
-                echo "<a href='https://purl.thewalters.org/art/{$row['number']}'><em id='title' style='font-style: italic;'>{$row['title']}</em></a>, ";
-
-                // when artist is unknown, show place of origin, if recorded
-                if ($row['creator_search_string'] === null && !empty($row['place_of_origin'])) {
-                    echo $row['place_of_origin'] . ", ";
-                }
-
-                // Display date but without the parenthetical suffix
-                $date = preg_replace('/\s*\([^)]*\)/', '', $row['date']);
-                echo trim($date) . ". ";
-
-                echo $row['credit'];
-                echo "<span id='accNumOutput'>, acc. no. " . $row['number'] . "</span>";
-                echo "</p>";
-
-                echo "<p>URL: <a href='https://purl.thewalters.org/art/{$row['number']}'>purl.thewalters.org/art/{$row['number']}</a></p>";
+                echo "<p>" . tombstone_html($row) . "</p>";
+                echo "<p>URL: <a href='https://purl.thewalters.org/art/$number'>purl.thewalters.org/art/$number</a></p>";
                 echo "</div>";
 
 
