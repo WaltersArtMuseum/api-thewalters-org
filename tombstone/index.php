@@ -39,6 +39,12 @@
 // Most of the collection is represented in this database, though not all.
 // The page reads it with a read-only login.
 
+// Runtime errors stay off the page, where they could expose paths or
+// database details, even if the server's php.ini setting ever changes.
+// Parse errors in this file still depend on php.ini, since this line runs
+// only once the file has compiled.
+ini_set('display_errors', '0');
+
 
 // ## Tombstone Text -----------------------------------------------------------
 
