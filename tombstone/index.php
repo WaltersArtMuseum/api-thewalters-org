@@ -52,18 +52,24 @@
             exit;
         }
 
-        // Establish a connection to the MySQL database
-        $servername = "localhost";
-        $dbname = "collections";
-        $username = "fastspot";
-        $password = "wheat1";
+        // Establish a connection to the MySQL database.
+        // Credentials live outside the git repo and the web root.
+        $envFile = dirname(__DIR__, 2) . '/.env';
+        $db = is_readable($envFile) ? parse_ini_file($envFile, false, INI_SCANNER_RAW) : false;
+        if (!$db || !isset($db['DB_HOST'], $db['DB_NAME'], $db['DB_USER'], $db['DB_PASSWORD'])) {
+            error_log("tombstone: missing or incomplete database config $envFile");
+            die("<h2>The tombstone generator is not configured.</h2>");
+        }
 
-        $conn = new mysqli($servername, $username, $password, $dbname);
+        $conn = new mysqli($db['DB_HOST'], $db['DB_USER'], $db['DB_PASSWORD'], $db['DB_NAME']);
         if ($conn->connect_error) {
             die("Connection failed: " . $conn->connect_error);
         }
 
-        // Prepare the SQL query with a parameter placeholder
+        // Prepare the SQL query with a parameter placeholder.
+        // LEFT JOINs, because not every object has a creator or a place of
+        // origin (e.g. 37.2629 has no em_geography_other row). Place comes
+        // from the subquery alone, so it needs no join.
         $sql = "SELECT
     TRIM(CASE
         WHEN creator.gender IS NOT NULL THEN art.creator_search_string
@@ -83,9 +89,8 @@
     art.route
 FROM
     em_art AS art
-    INNER JOIN em_art_creators AS a_c ON art.id = a_c.art
-    INNER JOIN em_creators AS creator ON a_c.creator = creator.id
-    INNER JOIN em_geography_other AS geo ON geo.art = a_c.art
+    LEFT JOIN em_art_creators AS a_c ON art.id = a_c.art
+    LEFT JOIN em_creators AS creator ON a_c.creator = creator.id
 WHERE
     art.number = ?
 LIMIT 1";
@@ -112,8 +117,8 @@ LIMIT 1";
                 // always show a title
                 echo "<a href='https://purl.thewalters.org/art/{$row['number']}'><em id='title' style='font-style: italic;'>{$row['title']}</em></a>, ";
 
-                // when artist is unknown, show place of origin
-                if ($row['creator_search_string'] === null) {
+                // when artist is unknown, show place of origin, if recorded
+                if ($row['creator_search_string'] === null && !empty($row['place_of_origin'])) {
                     echo $row['place_of_origin'] . ", ";
                 }
 
