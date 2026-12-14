@@ -1,8 +1,38 @@
 <?php
-// Returns the tombstone line's inner HTML for one em_art row: creator (or
-// place of origin, when the artist is unknown), title, date, credit line and
-// accession number. Empty fields drop out with their punctuation, and every
-// database value is escaped, since titles and credits can hold & and quotes.
+// # TOMBSTONE GENERATOR
+// This page writes the official label text for any Walters artwork. Give it
+// the artwork's ID number, and it returns one line naming the artist, title,
+// date, and source, formatted by the Marketing and Communications section of
+// the museum's style guide and ready to paste into a caption, press release,
+// or web page.
+//
+// Museum terms used here:
+//
+// Tombstone
+// : the short block of facts printed beside an artwork on a gallery wall:
+//   artist, title, date, credit line, and accession number.
+//
+// Accession number
+// : the museum's unique ID for an object, such as 37.2629 or W.151.261V.
+//
+// Credit line
+// : how the museum came to own the work, such as "Acquired by Henry Walters".
+//
+// Usage: open /tombstone/index.php?accessionNumber=37.2629 to get
+//   William Mulready, Ira Aldridge in the Role of Shakespeare's "Othello",
+//   ca. 1826. Gift of the Honorable Francis D. Murnaghan, Jr., 1987,
+//   acc. no. 37.2629
+//
+// The facts come from the collections database behind art.thewalters.org.
+// Most of the collection is represented in this database, though not all.
+// The page reads it with a read-only login.
+
+
+// ## Tombstone Text -----------------------------------------------------------
+// Returns the tombstone as HTML for one artwork row from the database. When
+// the artist is unknown, the place where the work was made stands in for the
+// name. Blank fields drop out along with their commas. Every value is escaped,
+// because titles and credit lines contain characters such as & and ".
 function tombstone_html(array $row): string {
     $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE);
     $number = $e($row['number']);
@@ -46,6 +76,7 @@ function tombstone_html(array $row): string {
         }
     </style>
     <script>
+        // Hides or shows the accession number, since some captions omit it.
         function toggleAccessionNumber() {
             var numberElement = document.getElementById('accNumOutput');
             if (numberElement.style.display === 'none') {
@@ -55,6 +86,8 @@ function tombstone_html(array $row): string {
             }
         }
 
+        // Turns the title's italics on or off, for pasting into places that
+        // style titles their own way.
         function toggleItalics() {
             var titleElement = document.getElementById('title');
             if (titleElement) {
@@ -78,17 +111,30 @@ function tombstone_html(array $row): string {
     </form>
 
     <?php
-    // Check if the form is submitted
+
+
+    // ## Look Up One Artwork --------------------------------------------------
+    // Runs only after someone submits the form, which puts the accession
+    // number in the URL.
     if (isset($_GET['accessionNumber'])) {
-        // Sanitize and validate the user input
+
+        // ### reject malformed input
+        // Most accession numbers use only letters, digits, dots, and hyphens
+        // (37.1940.123, W.151.261V), so this rejects anything else before it
+        // reaches the database. A few carry a parenthetical, such as
+        // "VO.1 (22.18, 22.19, 22.225)", and this pattern rejects those too.
         $accessionNumber = trim($_GET['accessionNumber']);
         if (!preg_match('/^[a-zA-Z0-9.-]+$/u', $accessionNumber)) {
             echo "<h2>Invalid Accession Number format.</h2>";
             exit;
         }
 
-        // Establish a connection to the MySQL database.
-        // Credentials live outside the git repo and the web root.
+        // ### connect to the database
+        // The login lives in .env outside the repo, because the repo is
+        // public. A missing .env is logged, and visitors see only a short
+        // notice. A failed connection throws a mysqli exception (the PHP 8.1+
+        // default), which the server logs and, with display_errors off, keeps
+        // off the page.
         $envFile = dirname(__DIR__, 2) . '/.env';
         $db = is_readable($envFile) ? parse_ini_file($envFile, false, INI_SCANNER_RAW) : false;
         if (!$db || !isset($db['DB_HOST'], $db['DB_NAME'], $db['DB_USER'], $db['DB_PASSWORD'])) {
@@ -102,10 +148,14 @@ function tombstone_html(array $row): string {
             die("<h2>The tombstone generator cannot reach its database.</h2>");
         }
 
-        // Prepare the SQL query with a parameter placeholder.
-        // LEFT JOINs, because not every object has a creator or a place of
-        // origin (e.g. 37.2629 has no em_geography_other row). Place comes
-        // from the subquery alone, so it needs no join.
+        // ### find the artwork
+        // LEFT JOINs keep artworks with no linked creator, which INNER JOINs
+        // would drop. Place of origin comes from a subquery, so a missing
+        // place (37.2629 has none) returns NULL instead of dropping the row.
+        // The artist's name appears only when the creator record has a
+        // gender. Records without one include cultures such as "Sasanian",
+        // which the place of origin replaces, but also some named artists,
+        // whose names are dropped too.
         $sql = "SELECT
     TRIM(CASE
         WHEN creator.gender IS NOT NULL THEN art.creator_search_string
@@ -131,14 +181,12 @@ WHERE
     art.number = ?
 LIMIT 1";
 
-        // Prepare and bind the parameter
+        // A bound parameter keeps the typed number out of the SQL text.
         $stmt = $conn->prepare($sql);
         $stmt->bind_param("s", $accessionNumber);
-
-        // Execute the query
         $stmt->execute();
 
-        // Retrieve and display the results
+        // ### show the tombstone
         $result = $stmt->get_result();
         if ($result->num_rows > 0) {
             while ($row = $result->fetch_assoc()) {
@@ -149,17 +197,13 @@ LIMIT 1";
                 echo "</div>";
 
 
-                // Add a button to toggle the accession number text
                 echo "<button onclick='toggleAccessionNumber()'>Toggle Accession Number</button>";
-
-                // Add a button to toggle the title's italics
                 echo "<button onclick='toggleItalics()'>Toggle Italics</button>";
             }
         } else {
             echo "<h2>No results found for the provided Accession Number.</h2>";
         }
 
-        // Close the statement and database connection
         $stmt->close();
         $conn->close();
     }
