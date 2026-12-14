@@ -2,14 +2,23 @@
 <html lang="en">
 
 <head>
+  <!-- # API.THEWALTERS.ORG HOME PAGE
+       The front door for developers who want the museum's collection data.
+       The live API (v1) closed in 2023. Until a v2 exists, the museum offers
+       static CSV files of collection records, free to reuse under a CC0
+       license, and this page sends visitors to the GitHub repo and wiki for
+       them. A plain static page: no build step, no server code. Preview
+       locally by serving this folder, e.g. `php -S localhost:8000`, since
+       the logo uses a root-relative path. -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Open Data from the Walters Art Museum</title>
   <meta name="description" content="Query the museum data. More than 10,000 digital records of art and artifacts">
 
-  <!-- Bootstrap CSS via CDN -->
+  <!-- Bootstrap 5.3.1 from a public CDN; the integrity hash makes the browser
+       refuse the file if the CDN ever serves altered code. -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-4bw+/aepP/YC94hEpVNVgiZdgIC5+VKNBQNGCHeKRQN+PtmoHDEXuppvnDJzQIu9" crossorigin="anonymous">
-  <!-- Custom Stylesheet -->
+  <!-- Walters brand styles, served from purl.thewalters.org. -->
   <link rel="stylesheet" href="https://purl.thewalters.org/assets/css/walters.css">
 </head>
 

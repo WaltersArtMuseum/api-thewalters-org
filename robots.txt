@@ -1,16 +1,23 @@
-# www.robotstxt.org/
+# # ROBOTS RULES FOR API.THEWALTERS.ORG
+# Tells search engines and other crawlers what they may fetch. The site's
+# main content is open data: CSV files of the museum's collection records.
+# Format reference: https://www.robotstxt.org/
+#
+# Check the live file: curl https://api.thewalters.org/robots.txt
 
 Sitemap: https://api.thewalters.org/sitemap.xml
 
-# Allow crawling of all content
+# Most crawlers may fetch everything.
 User-agent: *
 Disallow:
 
-# GPTBot: block all, allow only .csv
+# OpenAI's GPTBot may fetch only the CSV data files. .htaccess also blocks
+# GPTBot from everything except the CSV files, sitemap.xml and robots.txt,
+# in case it ignores this file.
 User-agent: GPTBot
 Disallow: /
 Allow: /*.csv$
 
-# Googlebot: disallow all .csv files
+# Google may crawl the pages but not the CSV files.
 User-agent: Googlebot
 Disallow: /*.csv$

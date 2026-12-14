@@ -1,16 +1,22 @@
+# # API SITE ACCESS RULES
+# OpenAI's crawler, GPTBot, may download the museum's open-data CSV files,
+# the sitemap.xml that lists them, and robots.txt, and nothing else on this
+# site. Every other GPTBot request gets a 403 Forbidden. robots.txt asks
+# GPTBot for a similar limit (CSV files only), and this rule enforces it even
+# when GPTBot ignores robots.txt. Other crawlers are not affected. Cloudflare
+# answers cached pages without asking this server, so a cached copy can still
+# reach GPTBot; the rule covers only requests that get through to Apache.
+#
+# Test after an edit (a syntax error here breaks every page on the site). The
+# ?cb= query string skips the Cloudflare cache so the request reaches Apache:
+#   curl -sI -A GPTBot "https://api.thewalters.org/?cb=$RANDOM"          -> 403
+#   curl -sI -A GPTBot "https://api.thewalters.org/art.csv?cb=$RANDOM"   -> 200
+
 RewriteEngine On
 
-# If the user agent is GPTBot...
+# Every condition below must match before the rule denies the request.
 RewriteCond %{HTTP_USER_AGENT} GPTBot [NC]
-
-# ... and the request is NOT for a .csv file
 RewriteCond %{REQUEST_URI} !\.csv$ [NC]
-
-# ... and the request is NOT for sitemap.xml
 RewriteCond %{REQUEST_URI} !^/sitemap\.xml$ [NC]
-
-# ... and the request is NOT for robots.txt
 RewriteCond %{REQUEST_URI} !^/robots\.txt$ [NC]
-
-# Then deny access
 RewriteRule .* - [F]
