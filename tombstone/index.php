@@ -1,6 +1,6 @@
 <?php
 // # TOMBSTONE GENERATOR
-// Writes "tombstone" caption text any online Walters collection object.
+// Writes "tombstone" caption text for any online Walters collection object.
 // Enter an Accession Number, and it returns text.
 // Format follows the "Objects in the collection" rules
 // in the Marketing and Communications section of the museum's style guide.
@@ -161,7 +161,7 @@ function tombstone_html(array $row, array $creators): string {
     $date = (string) $row['date'];
     do {
         $before = $date;
-        $date = preg_replace('/\s*\([^()]*\)/', '', $date);
+        $date = preg_replace('/\s*\([^()]*\)/', '', $date) ?? '';
     } while ($date !== $before);
     $date = trim($date);
     // The guide requires the credit line exactly as written in the record.
@@ -170,7 +170,7 @@ function tombstone_html(array $row, array $creators): string {
     // "N.Y." keep theirs, since a period after a number or a word of four or
     // more letters is the only kind removed.
     $credit = trim((string) $row['credit']);
-    $credit = preg_replace('/(?<=[0-9]|[A-Za-z]{4})\.$/', '', $credit);
+    $credit = preg_replace('/(?<=[0-9]|[A-Za-z]{4})\.$/', '', $credit) ?? $credit;
 
     // ### artist
     // The artist is the first creator in record order (the position TMS
@@ -292,7 +292,8 @@ function tombstone_html(array $row, array $creators): string {
         // (37.1940.123, W.151.261V), so this rejects anything else before it
         // reaches the database. A few carry a parenthetical, such as
         // "VO.1 (22.18, 22.19, 22.225)", and this pattern rejects those too.
-        $accessionNumber = trim($_GET['accessionNumber']);
+        // A crafted URL (?accessionNumber[]=x) sends an array, not a string.
+        $accessionNumber = is_string($_GET['accessionNumber']) ? trim($_GET['accessionNumber']) : '';
         if (!preg_match('/^[a-zA-Z0-9.-]+$/u', $accessionNumber)) {
             echo "<h2>Invalid Accession Number format.</h2>";
             exit;
@@ -300,10 +301,9 @@ function tombstone_html(array $row, array $creators): string {
 
         // ### connect to the database
         // The login lives in .env outside the repo, because the repo is
-        // public. A missing .env is logged, and visitors see only a short
-        // notice. A failed connection throws a mysqli exception (the PHP 8.1+
-        // default), which the server logs and, with display_errors off, keeps
-        // off the page.
+        // public. A missing .env or a failed connection is logged, and
+        // visitors see only a short notice, never host or user details.
+        // mysqli throws on a failed connection (the PHP 8.1+ default).
         $envFile = dirname(__DIR__, 2) . '/.env';
         $db = is_readable($envFile) ? parse_ini_file($envFile, false, INI_SCANNER_RAW) : false;
         if (!$db || !isset($db['DB_HOST'], $db['DB_NAME'], $db['DB_USER'], $db['DB_PASSWORD'])) {
@@ -311,9 +311,10 @@ function tombstone_html(array $row, array $creators): string {
             die("<h2>The tombstone generator is not configured.</h2>");
         }
 
-        $conn = new mysqli($db['DB_HOST'], $db['DB_USER'], $db['DB_PASSWORD'], $db['DB_NAME']);
-        if ($conn->connect_error) {
-            error_log("tombstone: database connection failed: " . $conn->connect_error);
+        try {
+            $conn = new mysqli($db['DB_HOST'], $db['DB_USER'], $db['DB_PASSWORD'], $db['DB_NAME']);
+        } catch (mysqli_sql_exception $ex) {
+            error_log("tombstone: database connection failed: " . $ex->getMessage());
             die("<h2>The tombstone generator cannot reach its database.</h2>");
         }
 
@@ -358,7 +359,6 @@ LIMIT 1";
         if ($row) {
             $creatorSql = "SELECT
     c.name,
-    ac.role,
     c.name IN (SELECT culture FROM em_art WHERE culture IS NOT NULL) AS is_culture
 FROM em_art_creators AS ac
     JOIN em_creators AS c ON c.id = ac.creator
