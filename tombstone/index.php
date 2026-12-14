@@ -127,6 +127,14 @@ const PLACE_FOR_NATIONALITY = [
     'Scandinavian' => 'Scandinavia', 'Shipibo-Conibo' => 'Peru',
     'Siberian' => 'Russia (Siberia)', 'South American' => 'South America',
     'Tarascan' => 'Mexico', 'Tibetan' => 'Tibet',
+    // cultures seen only on objects with no "Place of Origin" row
+    'Burgundian' => 'France (Burgundy)', 'Coptic' => 'Egypt',
+    'Frankish' => 'France or Germany', 'Gallo-Roman' => 'France',
+    'Italic' => 'Italy', 'Korean' => 'Korea', 'Levantine' => 'Levant',
+    'Neo-Assyrian' => 'Iraq', 'Northern European' => 'Northern Europe',
+    'Phoenician' => 'Lebanon', 'Sumerian' => 'Iraq',
+    'Viking' => 'Scandinavia', 'Visigothic' => 'Spain',
+    // "Jewish" names a religion, not a place, so it has no entry.
 ];
 
 // Placeholder names such as "Anonymous" or "unidentified (outside of print,
@@ -213,7 +221,8 @@ function tombstone_html(array $row, array $creators): string {
     // follows the number.
     // A date that already ends in one ("n.d.") gets no second period.
     $html = implode(', ', $parts);
-    if (!str_ends_with($html, '.')) {
+    // Checks the visible text, since a title ending in "." sits inside tags.
+    if (!str_ends_with(strip_tags($html), '.')) {
         $html .= '.';
     }
     if ($credit !== '') {
